@@ -13,3 +13,12 @@ target_compile_features(buddy_test PRIVATE cxx_std_17)
 target_link_libraries(buddy_test PRIVATE lvgl)
 find_package(PNG REQUIRED)
 target_link_libraries(buddy_test PRIVATE PNG::PNG)
+
+# The board links this asset via PlatformIO's embed_files.
+set(ART "${ROOT}/assets/attention.rle")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ART}")
+file(READ "${ART}" ART_HEX HEX)
+string(REGEX REPLACE "(..)" "0x\\1," ART_BYTES "${ART_HEX}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/attention_data.h" "static const uint8_t data[] = {${ART_BYTES}};\n")
+target_include_directories(buddy_test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_sources(buddy_test PRIVATE "${ROOT}/src/attention.cpp")

@@ -22,6 +22,10 @@ For subsequent sessions, double-click **Herdr Buddy.command** or run `make bridg
 
 ## On the screen
 
+**The backlight is off when nobody needs you.** Tap anywhere to wake Buddy for 15 seconds of inactivity. The first tap only wakes the screen. This also works while disconnected, so you can check the USB status.
+
+When an agent enters **Needs you**, Buddy wakes and fades in the [alert](attention.png) with that agent's space name. Tap **Open** to focus the agent in Herdr, or tap elsewhere to dismiss. After 15 seconds the alert fades back to the list. The backlight stays on while any agent still needs input. A new request takes priority, and simultaneous requests appear in list order.
+
 **Hold the Agents header to turn the screen 180°** if the cable is on the opposite end. The board remembers your choice after a restart. Tap a group heading to collapse or expand that group. Swipe vertically to scroll. The first 32 agents and helpers are shown, sorted by urgency and recency. A helper stays under its parent and can be opened independently. The highlight follows the focused pane when Herdr's local view metadata is available. The firmware uses the built-in Montserrat fonts, so the bridge simplifies titles to printable ASCII.
 
 A single USB cable carries power and serial data. The ESP32 never joins a Wi-Fi network. The bridge looks for the USB-to-UART adapter (1a86:55d3) or native ESP32 USB (303a:1001) and waits for the firmware greeting. It reads [Herdr Core](https://herdr.dev/core/) over the local Unix socket once a second. If that fails it tries `herdr-core ls --json`, which can omit ages and titles. The optional focus and read state come from Herdr's local `view.json` and `docs.json`.
@@ -32,7 +36,7 @@ The bridge sends newline-delimited JSON with display labels, status, elapsed tim
 
 - `./Herdr\ Buddy.command --check` prints a single snapshot from the local Herdr session without touching USB. If this fails, check `~/.local/bin/herdr-core ls --json` and `~/.local/bin/herdr-app ls` in a normal Mac terminal.
 - `./Herdr\ Buddy.command --demo` displays sample agents on the connected device. Taps change the demo highlight without switching the Mac's active window.
-- `make test` builds the firmware, runs the Python tests, then builds and exercises the same LVGL UI with a simulated pointer. It checks both portrait directions, the touch mapping and the RGB565 frame buffers. It regenerates `preview.png`. Desktop tests require CMake, libpng and a C++17 compiler.
+- `make test` builds the firmware, runs the Python tests, then builds and exercises the same LVGL UI with a simulated pointer. It checks both portrait directions, wake taps, alert timing, and the RGB565 frame buffers. It regenerates `preview.png` and `attention.png`. Desktop tests require CMake, libpng and a C++17 compiler.
 - `make package` checks the RGB driver in the linker map and writes `dist/herdr-buddy-4.3.bin`. This is a complete flash image for offset **0x0** on a blank board. Its padding overwrites saved settings in NVS. Use `make upload` for normal firmware updates.
 
 The display driver includes the 16 MHz DMA restart fix adapted from `grandmaDexcom`. See [the driver notes](vendor/esp_idf_rgb/README.md) before changing the pinned framework.

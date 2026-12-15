@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include "agents.h"
+#include "attention.h"
 #include "touch_input.h"
 #include "portrait.h"
 
@@ -99,15 +100,39 @@ int main(int argc, char **argv) {
     lv_obj_invalidate(lv_screen_active());
   });
   tick();
-  assert(!buddy::connected());
+  assert(!buddy::connected() && !buddy::backlightOn());
   assertFits();
   std::string demo;
   std::getline(std::cin, demo);
   packet(demo);
   assert(buddy::connected());
-  capture(argc > 1 ? argv[1] : "preview.png");
-  if (argc > 2) return 0; // render-only mode for arbitrary snapshots
+  tick(150);
+  if (argc <= 2) {
+    // A white part of the illustration should be between black and white.
+    assert(front[60 * 800 + 70] > 0 && front[60 * 800 + 70] < 0xffff);
+  }
+  tick(330);
+  if (argc > 2) {
+    if (!buddy::backlightOn()) tap(140);
+    capture(argv[1]);
+    return 0;
+  }
   assertFits();
+  assert(buddy::backlightOn() && buddy::attention::activeId());
+  capture("attention.png");
+  // Repeated packets do not reset the deadline. Inspect both sides of 15s.
+  for (int i = 0; i < 14; ++i) {
+    tick(940);
+    packet(demo);
+  }
+  assert(buddy::attention::activeId());
+  assert(front[60 * 800 + 70] == 0xffff);
+  tick(630);
+  assert(buddy::attention::activeId());
+  assert(front[60 * 800 + 70] < 0xffff);
+  tick(500);
+  assert(!buddy::attention::activeId() && buddy::backlightOn());
+  capture(argc > 1 ? argv[1] : "preview.png");
   // Holding the header flips the whole panel and the inverse touch map.
   std::vector<uint16_t> original(front, front + Width * Height);
   point(25, true);
@@ -137,6 +162,9 @@ int main(int argc, char **argv) {
   packet(std::string(buddy::MaxLine + 2, 'a'));
   packet(R"({"agents":[{"state":"working"}]})");
   packet("garbage");
+  assert(!buddy::backlightOn());
+  tap(144); // A wake cannot activate the underlying agent.
+  assert(buddy::backlightOn() && opened.size() == 4);
   tap(144);
   assert(opened.back() == 900);
   packet(R"({"agents":[]})");
@@ -162,8 +190,52 @@ int main(int argc, char **argv) {
   tap(144);
   assert(opened.size() == 6);
   packet(demo);
-  tap(144);
+  tick(500);
+  tap(638); // Open in the notification
   assert(opened.size() == 7 && opened.back() == opened.front());
+  assert(!buddy::attention::activeId() && buddy::backlightOn());
+  packet(demo);
+  assert(!buddy::attention::activeId());
+  const std::string idle = R"({"agents":[{"id":51,"space":"Chat","state":"idle"}]})";
+  packet(idle);
+  assert(!buddy::backlightOn());
+  tap(140);
+  for (int i = 0; i < 14; ++i) {
+    tick(940);
+    packet(idle);
+  }
+  assert(buddy::backlightOn() && opened.size() == 7);
+  tick(1050);
+  assert(!buddy::backlightOn());
+  const std::string blocked = R"({"agents":[{"id":51,"space":"Chat","state":"blocked"}]})";
+  packet(blocked);
+  assert(buddy::backlightOn() && buddy::attention::activeId() == 51);
+  packet(R"({"agents":[{"id":52,"space":"Tools","state":"blocked"},{"id":51,"state":"blocked"}]})");
+  assert(buddy::attention::activeId() == 52);
+  packet(R"({"agents":[{"id":51,"state":"blocked"},{"id":52,"state":"blocked","age":"2m"}]})");
+  assert(buddy::attention::activeId() == 52);
+  tick(500);
+  tap(638);
+  assert(opened.size() == 8 && opened.back() == 52);
+  packet(idle);
+  assert(!buddy::backlightOn());
+  packet(blocked);
+  assert(buddy::attention::activeId() == 51);
+  packet(idle);
+  assert(!buddy::backlightOn() && !buddy::attention::activeId());
+  packet(R"({"agents":[{"id":1,"state":"blocked"},{"id":2,"state":"blocked"}]})");
+  tick(500);
+  assert(buddy::attention::activeId() == 1);
+  tap(200); // Dismiss, then display the next arrival from the same packet.
+  assert(opened.size() == 8 && buddy::attention::activeId() == 2);
+  tick(500);
+  point(638, true);
+  packet(idle); // The request was resolved before Open was released.
+  point(638, false);
+  assert(opened.size() == 8 && !buddy::backlightOn());
+  packet(blocked);
+  tick(5200);
+  assert(!buddy::connected() && !buddy::backlightOn() && !buddy::attention::activeId());
   TouchTap touch;
   touch.update(TouchSample::kPressed, 1, 2, 1);
   touch.update(TouchSample::kCancelled, 0, 0, 3);

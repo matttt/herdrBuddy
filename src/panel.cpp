@@ -23,6 +23,9 @@ constexpr uint8_t kTouchAddress = 0x5D;
 constexpr int kTouchInterrupt = 4;
 // Keep SD deselected, USB selected, LCD/touch out of reset, backlight off.
 uint8_t expanderOutputs = 0x1A;
+constexpr uint8_t kBacklightPin = 2;
+bool frameReady = false;
+bool backlightRequested = true;
 
 bool writeExpander(uint8_t address, uint8_t value) {
   Wire.beginTransmission(address);
@@ -110,19 +113,19 @@ bool IRAM_ATTR frameComplete(esp_lcd_panel_handle_t,
 }
 
 void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) {
-  static bool lit = false;
   portrait.draw(static_cast<uint16_t *>(back), *area, pixels);
   if (lv_display_flush_is_last(display)) {
     ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel, 0, 0, 800, 480, back));
     // Sample after queueing. Only reuse the old frame once DMA has released
     // it. Let the first frame settle on the glass before lighting the panel.
     const uint32_t start = frames.load(std::memory_order_acquire);
-    while (frames.load(std::memory_order_acquire) - start < (lit ? 1U : 3U)) {
+    while (frames.load(std::memory_order_acquire) - start < (frameReady ? 1U : 3U)) {
       if (!xSemaphoreTake(frameDone, pdMS_TO_TICKS(250))) ESP.restart();
     }
     std::swap(front, back);
     portrait.sync(static_cast<uint16_t *>(back), static_cast<uint16_t *>(front));
-    if (!lit) lit = setExpanderPin(2, true);
+    frameReady = true;
+    setPanelBacklight(backlightRequested);
   }
   lv_display_flush_ready(display);
 }
@@ -200,4 +203,21 @@ void flipPanel() {
   portrait.flipped = !portrait.flipped;
   settings.putBool("flipped", portrait.flipped);
   lv_obj_invalidate(lv_screen_active());
+}
+
+void setPanelBacklight(bool on) {
+  static bool retry = false;
+  static uint32_t failedAt = 0;
+  const bool changed = on != backlightRequested;
+  backlightRequested = on;
+  if (!frameReady) return;
+  // A failed transmission may have reached the expander. Reassert the desired
+  // state even if it matches our shadow register, without flooding the bus.
+  if (retry) {
+    if (!changed && millis() - failedAt < 100) return;
+  } else if (bool(expanderOutputs & (1U << kBacklightPin)) == on) {
+    return;
+  }
+  retry = !setExpanderPin(kBacklightPin, on);
+  if (retry) failedAt = millis();
 }

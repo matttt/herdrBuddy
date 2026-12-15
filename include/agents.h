@@ -8,4 +8,5 @@ void begin(void (*focus)(uint32_t), void (*flip)());
 void receive(char byte);
 void update();
 bool connected();
+bool backlightOn();
 }

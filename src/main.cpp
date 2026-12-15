@@ -44,6 +44,7 @@ void loop() {
   static uint32_t lastHello = 0;
   readLink();
   buddy::update();
+  setPanelBacklight(buddy::backlightOn());
   if (!buddy::connected() && millis() - lastHello >= 1000) {
     Serial0.println("{\"buddy\":1}");
     Serial.println("{\"buddy\":1}");

@@ -1,4 +1,5 @@
 #include "agents.h"
+#include "attention.h"
 #include <lvgl.h>
 #include <ArduinoJson.h>
 #include <algorithm>
@@ -36,6 +37,51 @@ void (*requestFocus)(uint32_t);
 lv_obj_t *list, *countLabel, *connection;
 char line[MaxLine + 1];
 size_t used = 0;
+
+const Agent *blocked(const Snapshot &snapshot, uint32_t id) {
+  for (int i = 0; i < snapshot.count; ++i) {
+    const Agent &a = snapshot.rows[i];
+    if (a.id == id && a.state == 0) return &a;
+  }
+  return nullptr;
+}
+
+// Keep IDs only for this uninterrupted "Needs you" interval. A new one
+// takes priority. Simultaneous arrivals get a turn in list order.
+uint32_t announced[MaxRows];
+int announcedCount = 0;
+bool needsInput = false;
+
+void reconcileAlerts(const Snapshot &next) {
+  announcedCount = std::remove_if(announced, announced + announcedCount,
+      [&](uint32_t id) { return !blocked(next, id); }) - announced;
+  needsInput = false;
+  if (attention::activeId() && !blocked(next, attention::activeId())) attention::hide();
+  for (int i = 0; i < next.count; ++i) {
+    const Agent &a = next.rows[i];
+    if (a.state != 0) continue;
+    needsInput = true;
+    if (!blocked(current, a.id)) {
+      // A newly blocked agent should be visible immediately, even if the
+      // previous alert's fifteen seconds have not elapsed yet.
+      attention::show(a.id, *a.space ? a.space : a.title);
+      announced[announcedCount++] = a.id;
+      break;
+    }
+  }
+}
+
+void nextAlert() {
+  if (!needsInput || attention::activeId()) return;
+  for (int i = 0; i < current.count; ++i) {
+    const Agent &a = current.rows[i];
+    const auto end = announced + announcedCount;
+    if (a.state != 0 || std::find(announced, end, a.id) != end) continue;
+    attention::show(a.id, *a.space ? a.space : a.title);
+    announced[announcedCount++] = a.id;
+    return;
+  }
+}
 
 bool parse() {
   JsonDocument doc;
@@ -276,6 +322,9 @@ void begin(void (*focus)(uint32_t), void (*flip)()) {
   lv_obj_set_style_width(list, 4, LV_PART_SCROLLBAR);
   lv_obj_set_style_bg_color(list, lv_color_hex(0xbdbcb9), LV_PART_SCROLLBAR);
   lv_obj_set_style_bg_opa(list, LV_OPA_COVER, LV_PART_SCROLLBAR);
+  attention::begin([](uint32_t id) {
+    if (online && blocked(pending ? incoming : current, id)) requestFocus(id);
+  });
   render();
 }
 
@@ -297,6 +346,8 @@ void update() {
   if ((online || pending) && lv_tick_elaps(lastPacket) > 5000) {
     online = pending = false;
     memset(&current, 0, sizeof current);
+    reconcileAlerts(current);
+    attention::update(false);
     redraw = true;
   }
   // Don't move a different agent under a finger or interrupt a swipe.
@@ -304,7 +355,9 @@ void update() {
     if (lv_indev_get_state(p) == LV_INDEV_STATE_PRESSED) return;
   if (lv_obj_is_scrolling(list)) return;
   if (pending) {
-    redraw |= !online || memcmp(&current, &incoming, sizeof current) != 0;
+    const bool changed = !online || memcmp(&current, &incoming, sizeof current) != 0;
+    if (changed) reconcileAlerts(incoming);
+    redraw |= changed;
     online = true;
     current = incoming;
     pending = false;
@@ -313,6 +366,8 @@ void update() {
     render();
     redraw = false;
   }
+  nextAlert();
+  attention::update(needsInput);
 }
 
 bool connected() { return online; }
