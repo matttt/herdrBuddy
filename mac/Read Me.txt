@@ -1,0 +1,25 @@
+Herdr Buddy for Mac
+
+Open Herdr on this Mac. You'll also need Python 3.9 or newer.
+Plug in your already-flashed Buddy with a USB data cable.
+
+Run in the background
+1. If you have a bridge running in Terminal, stop it with Control-C.
+2. Double-click Install at Login.command once. Close Terminal after installation.
+
+The bridge starts immediately and at every login. It can wait for Buddy
+to be plugged in. macOS restarts it if it exits. You can move or delete
+the extracted folder after installation. To update, run the new installer.
+To stop and remove it, double-click Uninstall.command in this package.
+
+For a temporary session only, use Herdr Buddy.command instead of installing.
+Leave that Terminal window open and press Control-C to stop.
+
+Troubleshooting
+- Install Python if needed from https://www.python.org/downloads/macos/
+- If Finder won't launch a command, type "zsh " in Terminal, drag the
+  command file into the window, then press Return.
+- In Finder, use Go > Go to Folder to view the connection log at
+  ~/Library/Logs/Herdr Buddy.log
+- Portrait firmware supports either USB connector. The original landscape
+  firmware needs the connector marked USB.

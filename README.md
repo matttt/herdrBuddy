@@ -1,10 +1,16 @@
 # Herdr Buddy
 
-A USB companion for Herdr on macOS and the original **Waveshare ESP32-S3-Touch-LCD-4.3**. The screen uses LVGL 9.3 in 480 × 800 portrait. It has the same panel, GT911 touch controller, CH422G expander, 16 MB flash and 8 MB PSRAM configuration as the 4.3-inch target in `grandmaDexcom`. The 4.3B and 4.3C are different boards.
+A USB companion for Herdr on macOS and the original **Waveshare ESP32-S3-Touch-LCD-4.3**. The screen uses LVGL 9.3 in 480 × 800 portrait. [Link to board](https://www.waveshare.com/esp32-s3-touch-lcd-4.3.htm?srsltid=AY6E963IcwiRPV2adcuisqcbOUxb1uti8Bm0npYs-vl5mjeZ8W26WZJC) You can find a 3d printable case under the `3d-print` folder. I printed at 20% infill with supports with the circular hole facing the build plate. I use a right angle usb cable to plug in the board and route the cable out the back. 
 
 ![LVGL display rendered from the eight-agent demo](preview.png)
 
-## First run
+## Run at login
+
+For an already-flashed Buddy, unzip [Herdr-Buddy-Mac.zip](dist/Herdr-Buddy-Mac.zip) on the Mac running Herdr. Stop any foreground bridge with Control-C and double-click **Install at Login.command** once. Python 3.9+ is required and pySerial is included. Close Terminal after installation.
+
+The per-user LaunchAgent starts immediately, runs at each graphical login and restarts if it exits. It waits for USB and logs connections to `~/Library/Logs/Herdr Buddy.log`. Double-click **Uninstall.command** to stop it and remove the installed files. Run `make mac-zip` to rebuild the portable package.
+
+## Flash and run in Terminal
 
 1. Connect a data cable to either **USB TO UART** or **USB**. Use one connector at a time. Connect only the intended ESP32 for automatic port selection.
 2. From this directory, run `make upload && make bridge`. Uploading replaces the board's current firmware. The bridge uses the Python and pyserial already installed with PlatformIO under `~/.platformio`.

@@ -4,10 +4,13 @@ PYTHON := $(PIO_HOME)/penv/bin/python3
 BUILD := .pio/build/waveshare_esp32_s3_touch_lcd_4_3
 IMAGE := dist/herdr-buddy-4.3.bin
 
-.PHONY: build upload bridge package test
+.PHONY: build upload bridge package test mac-zip
 
 build:
 	"$(PIO)" run
+
+mac-zip:
+	"$(PYTHON)" mac/package.py
 
 upload:
 	"$(PIO)" run -t upload $(if $(PORT),--upload-port "$(PORT)")
